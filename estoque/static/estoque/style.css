@@ -317,3 +317,11 @@ body.auth {
 .badge-vend { background: var(--ambar-claro); color: #7A5415; }
 .badge-ativo { background: var(--verde-claro); color: var(--verde-escuro); }
 .badge-inativo { background: #ECE9E0; color: var(--tinta-suave); }
+
+/* ---------- Grupo de botões no topo das páginas ---------- */
+.head-acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+
+@media (max-width: 680px) {
+  .head-acoes { width: 100%; }
+  .head-acoes .btn { flex: 1; }
+}

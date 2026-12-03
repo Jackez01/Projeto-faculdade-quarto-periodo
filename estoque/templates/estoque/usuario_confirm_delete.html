@@ -1,0 +1,32 @@
+{% extends 'estoque/base.html' %}
+{% block title %}Excluir usuário{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <h1>Excluir usuário</h1>
+</div>
+
+<div class="card form-card">
+  {% if total_mov %}
+    <div class="msg warning">
+      <strong>{{ usuario.username }}</strong> tem {{ total_mov }} movimentaç{{ total_mov|pluralize:"ão,ões" }} registrada{{ total_mov|pluralize }}
+      e não pode ser excluído, porque o histórico perderia o registro de quem mexeu no estoque.
+    </div>
+    <p>O caminho indicado é <strong>desativar</strong> o usuário: ele deixa de conseguir entrar e o histórico continua intacto.</p>
+    <div class="form-actions">
+      <a class="btn" href="{% url 'usuario_update' usuario.pk %}">Ir para Editar e desativar</a>
+      <a class="btn btn-sec" href="{% url 'usuario_list' %}">Voltar</a>
+    </div>
+  {% else %}
+    <p>Tem certeza que deseja excluir o usuário <strong>{{ usuario.username }}</strong>?</p>
+    <p style="color: var(--tinta-suave);">Esta ação não pode ser desfeita.</p>
+    <form method="post">
+      {% csrf_token %}
+      <div class="form-actions">
+        <button type="submit" class="btn btn-perigo">Sim, excluir</button>
+        <a class="btn btn-sec" href="{% url 'usuario_list' %}">Cancelar</a>
+      </div>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

@@ -35,6 +35,9 @@
           <a class="btn btn-sec btn-sm" href="{% url 'movimentacao_list' %}?usuario={{ u.pk }}">Histórico</a>
           <a class="btn btn-sec btn-sm" href="{% url 'usuario_update' u.pk %}">Editar</a>
           <a class="btn btn-sec btn-sm" href="{% url 'usuario_password' u.pk %}">Senha</a>
+          {% if u.pk != user.pk and u.total_mov == 0 %}
+          <a class="btn btn-perigo-sec btn-sm" href="{% url 'usuario_delete' u.pk %}">Excluir</a>
+          {% endif %}
         </td>
       </tr>
       {% empty %}
@@ -43,4 +46,9 @@
     </tbody>
   </table>
 </div>
+
+<p class="resumo" style="margin-top: 12px;">
+  Usuários que já registraram movimentações não podem ser excluídos, para o histórico não perder o rastro.
+  Nesse caso, use <strong>Editar</strong> e desmarque "Usuário ativo".
+</p>
 {% endblock %}

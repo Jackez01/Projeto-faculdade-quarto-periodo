@@ -4,7 +4,10 @@
 {% block content %}
 <div class="page-head">
   <h1>Histórico de movimentações</h1>
-  <a class="btn" href="{% url 'movimentacao_create' %}">+ Registrar movimentação</a>
+  <div class="head-acoes">
+    <a class="btn btn-sec" href="{% url 'movimentacao_exportar' %}{% if querystring %}?{{ querystring }}{% endif %}">⬇ Exportar CSV</a>
+    <a class="btn" href="{% url 'movimentacao_create' %}">+ Registrar movimentação</a>
+  </div>
 </div>
 
 <form method="get" class="card filtros">
@@ -34,7 +37,7 @@
   </div>
 </form>
 
-<p class="resumo">{{ total }} movimentaç{{ total|pluralize:"ão,ões" }} encontrada{{ total|pluralize }}</p>
+<p class="resumo">{{ total }} movimentaç{{ total|pluralize:"ão,ões" }} encontrada{{ total|pluralize }}{% if querystring %} · o CSV exporta somente este filtro{% else %} · o CSV exporta todo o histórico{% endif %}</p>
 
 <div class="table-wrap">
   <table>

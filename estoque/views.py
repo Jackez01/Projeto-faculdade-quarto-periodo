@@ -1,3 +1,4 @@
+import csv
 from functools import wraps
 
 from django.contrib import messages
@@ -7,7 +8,9 @@ from django.contrib.auth.views import redirect_to_login
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, ProtectedError
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 
 from .forms import (
     CategoriaForm, FiltroMovimentacaoForm, MovimentacaoForm, NovaSenhaForm,
@@ -32,6 +35,30 @@ def proprietario_required(view):
             return redirect('produto_list')
         return view(request, *args, **kwargs)
     return wrapper
+
+
+# ---------- Auxiliares de CSV ----------
+
+def _texto_csv(valor):
+    """Evita 'injeção de fórmula': se o texto começa com =, +, - ou @, o Excel
+    poderia executá-lo como fórmula. Um apóstrofo na frente impede isso."""
+    texto = '' if valor is None else str(valor)
+    if texto and texto[0] in ('=', '+', '-', '@'):
+        return "'" + texto
+    return texto
+
+
+def _numero_csv(valor):
+    """Número com vírgula decimal, o formato que o Excel em português espera."""
+    return f'{valor:.2f}'.replace('.', ',')
+
+
+def _nova_resposta_csv(nome_base):
+    agora = timezone.localtime().strftime('%Y%m%d_%H%M')
+    resposta = HttpResponse(content_type='text/csv; charset=utf-8')
+    resposta['Content-Disposition'] = f'attachment; filename="{nome_base}_{agora}.csv"'
+    resposta.write('\ufeff')  # marca de codificação: faz o Excel mostrar os acentos corretamente
+    return resposta, csv.writer(resposta, delimiter=';')
 
 
 # ---------- Categorias ----------
@@ -90,6 +117,28 @@ def produto_list(request):
     })
 
 
+@login_required
+def produto_exportar(request):
+    produtos = Produto.objects.select_related('categoria').order_by('nome')
+    resposta, escritor = _nova_resposta_csv('produtos')
+    escritor.writerow([
+        'ID', 'Produto', 'Descrição', 'Categoria',
+        'Quantidade em estoque', 'Valor', 'Estoque mínimo', 'Situação',
+    ])
+    for p in produtos:
+        escritor.writerow([
+            p.pk,
+            _texto_csv(p.nome),
+            _texto_csv(p.descricao),
+            _texto_csv(p.categoria.nome),
+            p.quantidade,
+            _numero_csv(p.valor),
+            p.estoque_minimo,
+            'Abaixo do mínimo' if p.abaixo_do_minimo else 'OK',
+        ])
+    return resposta
+
+
 @proprietario_required
 def produto_create(request):
     form = ProdutoForm(request.POST or None)
@@ -126,8 +175,8 @@ def produto_delete(request, pk):
 
 # ---------- Movimentações ----------
 
-@login_required
-def movimentacao_list(request):
+def _movimentacoes_filtradas(request):
+    """Aplica os filtros da URL. Usado na lista e na exportação, para as duas mostrarem o mesmo recorte."""
     movs = Movimentacao.objects.select_related('produto', 'usuario').order_by('-data', '-id')
 
     filtro = FiltroMovimentacaoForm(request.GET or None)
@@ -143,6 +192,12 @@ def movimentacao_list(request):
             movs = movs.filter(data__date__gte=dados['data_inicio'])
         if dados['data_fim']:
             movs = movs.filter(data__date__lte=dados['data_fim'])
+    return movs, filtro
+
+
+@login_required
+def movimentacao_list(request):
+    movs, filtro = _movimentacoes_filtradas(request)
 
     paginator = Paginator(movs, 25)
     page = paginator.get_page(request.GET.get('page'))
@@ -156,6 +211,33 @@ def movimentacao_list(request):
         'total': paginator.count,
         'querystring': params.urlencode(),
     })
+
+
+@login_required
+def movimentacao_exportar(request):
+    movs, _ = _movimentacoes_filtradas(request)
+    movs = movs.select_related('produto__categoria').prefetch_related('usuario__groups')
+
+    resposta, escritor = _nova_resposta_csv('movimentacoes')
+    escritor.writerow([
+        'ID', 'Data', 'Produto', 'Categoria', 'Tipo', 'Quantidade',
+        'Valor unitário', 'Valor total', 'Usuário', 'Nome do usuário', 'Perfil',
+    ])
+    for m in movs:
+        escritor.writerow([
+            m.pk,
+            timezone.localtime(m.data).strftime('%d/%m/%Y %H:%M'),
+            _texto_csv(m.produto.nome),
+            _texto_csv(m.produto.categoria.nome),
+            m.get_tipo_display(),
+            m.quantidade,
+            _numero_csv(m.valor_unitario),
+            _numero_csv(m.valor_total),
+            _texto_csv(m.usuario.username),
+            _texto_csv(m.usuario.first_name),
+            perfil_do_usuario(m.usuario),
+        ])
+    return resposta
 
 
 @login_required
@@ -238,4 +320,36 @@ def usuario_password(request, pk):
         return redirect('usuario_list')
     return render(request, 'estoque/usuario_form.html', {
         'form': form, 'titulo': f'Nova senha: {usuario.username}', 'ajuda': AJUDA_SENHA,
+    })
+
+
+@proprietario_required
+def usuario_delete(request, pk):
+    usuario = get_object_or_404(User, pk=pk)
+
+    if usuario.pk == request.user.pk:
+        messages.error(request, 'Você não pode excluir o seu próprio usuário.')
+        return redirect('usuario_list')
+
+    total_mov = usuario.movimentacoes.count()
+
+    if request.method == 'POST':
+        if total_mov:
+            messages.error(
+                request,
+                f'"{usuario.username}" tem {total_mov} movimentação(ões) registrada(s) e não pode ser excluído. '
+                'Desative o usuário em Editar.'
+            )
+            return redirect('usuario_list')
+        nome = usuario.username
+        try:
+            usuario.delete()
+            messages.success(request, f'Usuário "{nome}" excluído.')
+        except ProtectedError:
+            messages.error(request, f'"{nome}" tem registros vinculados e não pode ser excluído. Desative o usuário.')
+        return redirect('usuario_list')
+
+    return render(request, 'estoque/usuario_confirm_delete.html', {
+        'usuario': usuario,
+        'total_mov': total_mov,
     })

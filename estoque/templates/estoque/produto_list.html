@@ -4,9 +4,12 @@
 {% block content %}
 <div class="page-head">
   <h1>Produtos</h1>
-  {% if pode_editar %}
-    <a class="btn" href="{% url 'produto_create' %}">+ Novo produto</a>
-  {% endif %}
+  <div class="head-acoes">
+    <a class="btn btn-sec" href="{% url 'produto_exportar' %}">⬇ Exportar CSV</a>
+    {% if pode_editar %}
+      <a class="btn" href="{% url 'produto_create' %}">+ Novo produto</a>
+    {% endif %}
+  </div>
 </div>
 
 <div class="table-wrap">

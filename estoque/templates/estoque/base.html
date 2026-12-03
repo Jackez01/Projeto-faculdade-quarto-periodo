@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Estoque{% endblock %} · Joalheria</title>
+  <title>{% block title %}Estoque{% endblock %} · Jéssica Laysa Acessórios</title>
   <link rel="stylesheet" href="{% static 'estoque/style.css' %}">
 </head>
 <body class="{% block body_class %}{% endblock %}">
@@ -12,7 +12,7 @@
   {% if user.is_authenticated %}
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="{% url 'produto_list' %}">Joalheria <span>·</span> Estoque</a>
+      <a class="brand" href="{% url 'produto_list' %}">Jéssica Laysa Acessórios</a>
 
       <nav class="nav">
         {% with nome=request.resolver_match.url_name %}
@@ -24,7 +24,7 @@
            class="{% if nome == 'movimentacao_list' or nome == 'movimentacao_create' %}active{% endif %}">Movimentações</a>
         {% if eh_proprietario %}
         <a href="{% url 'usuario_list' %}"
-           class="{% if nome == 'usuario_list' or nome == 'usuario_create' or nome == 'usuario_update' or nome == 'usuario_password' %}active{% endif %}">Usuários</a>
+           class="{% if nome == 'usuario_list' or nome == 'usuario_create' or nome == 'usuario_update' or nome == 'usuario_password' or nome == 'usuario_delete' %}active{% endif %}">Usuários</a>
         {% endif %}
         {% endwith %}
       </nav>
